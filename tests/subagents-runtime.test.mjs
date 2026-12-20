@@ -20,7 +20,7 @@ test('real public defineTool dispatch preflights concrete route and passes lifec
     subagents: { resolveMaxDepth: depth => { assert.equal(depth, undefined); return 2 }, startActivation: async input => { calls.push(input); return { childId: 'child' } } },
   }
   registerSubagentTools(ctx, Config.parse({ agentOptions: { model: 'm', reasoningEffort: 'high' } }), { defineTool, parentAgentOptionsForDelegation })
-  const parent = { options: { provider: 'stale' }, session: { requestHeader: () => ({ config: { provider: 'openai-codex-default', model: 'm' } }) } }
+  const parent = { model: { current: () => ({provider: 'openai-codex-default', model: 'm'}) }, options: { provider: 'stale' }, session: { requestHeader: () => ({ config: { provider: 'openai-codex-default', model: 'm' } }) } }
   const signal = new AbortController().signal
   assert.deepEqual(await tools.get('codex_subagent').execute({ description: 'task', prompt: 'work' }, { agent: parent, signal }), { kind: 'activation', subagentId: 'child' })
   assert.equal(calls[0].provider, 'openai-codex')

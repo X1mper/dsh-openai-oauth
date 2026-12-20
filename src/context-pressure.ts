@@ -1,12 +1,8 @@
-/** Durable, heuristic pressure estimate; never use aggregate billing usage. */
+/** The request route and immutable events are the only required inputs. */
 export interface PressureSession {
   readonly seq: number
   eventAt(seq: number): unknown
-  requestHeader(): { readonly tools?: readonly unknown[]; readonly config?: { provider?: string; model?: string } } | undefined
-}
-export interface PressureMeasurement {
-  readonly surfaceTokens: number
-  readonly nodes: readonly { readonly seq: number; readonly tokens: number }[]
+  requestHeader(): { readonly config?: { provider?: string; model?: string } } | undefined
 }
 /** Occupancy is a single validated request sample, never a billing sum. */
 export function validContextSample(usage: any, interrupted: unknown, route?: { provider?: string; model?: string }, source?: { provider?: string; model?: string }): number | null {
@@ -17,35 +13,30 @@ export function validContextSample(usage: any, interrupted: unknown, route?: { p
   if (route && (!source || source.provider !== route.provider || source.model !== route.model)) return null
   return input + output
 }
-export interface ContextPressure { totalTokens: number; source: 'contextUsage' | 'estimated' }
-
-/**
- * Samples cover the assistant output. Only subsequently appended surface nodes
- * are added. Replacements, projection/offload events and changed request metadata
- * invalidate the anchor. The fallback is heuristic, not provider billing; tool
- * schemas use the meter's documented four-characters-per-token approximation.
- * Hidden provider overhead and incomplete old logs cannot be reconstructed.
+/** Only a completed sample on the current route can trigger automatic compaction.
+ * Appended messages have no server price yet. An intervening replacement,
+ * failed attempt, header or context change retires the sample, including on replay.
  */
-export function estimateContextPressure(session: PressureSession, measured: PressureMeasurement): ContextPressure {
-  const tools = session.requestHeader()?.tools
-  const overhead = tools?.length ? Math.ceil(JSON.stringify(tools).length / 4) + 4 : 0
-  const fallback = (): ContextPressure => ({ totalTokens: measured.surfaceTokens + overhead, source: 'estimated' })
-  for (let seq = session.seq - 1; seq >= 0; seq--) {
-    const event = session.eventAt(seq) as any
-    if (!event || typeof event.type !== 'string') return fallback()
-    if ((event.surfaceOp !== undefined && event.surfaceOp !== 'append') || /offload|image/i.test(event.type)) return fallback()
+export function lastContextUsage(session: PressureSession): Readonly<{inputTokens: number; outputTokens: number}> | null {
+  const route = session.requestHeader()?.config
+  if (!route?.provider || !route.model) return null
+  for (let seq = session.seq - 1; seq >= 0; --seq) {
+    const event = session.eventAt(seq) as import('@deepseek-ai/dsh-session').SessionEvent | undefined
+    if (!event || ('surfaceOp' in event && event.surfaceOp && event.surfaceOp !== 'append')) return null
     if (event.type === 'assistant/message') {
-      const usage = event.data?.usage?.contextUsage
-      const sample = validContextSample(usage, event.data?.interrupted, session.requestHeader()?.config, event.data?.message?.source)
-      const anchor = measured.nodes.findIndex(node => node.seq === seq)
-      if (sample === null || anchor < 0) return fallback()
-      // Surface order is canonical: replacement checkpoints can have newer IDs
-      // than the verbatim tail that follows them.
-      return { totalTokens: sample + measured.nodes.slice(anchor + 1).reduce((sum, node) => sum + node.tokens, 0), source: 'contextUsage' }
+      const usage = event.data.usage as import('./usage.js').ContextualUsage | undefined
+      const sample = usage?.contextUsage
+      if (!sample || validContextSample(sample, event.data.interrupted, route, event.data.message?.source) === null) return null
+      return { inputTokens: sample.inputTokens, outputTokens: sample.outputTokens }
     }
-    // An attempt without a committed message may have rebuilt native history.
-    // Its billed usage cannot validate the older successful occupancy sample.
-    if (event.type === 'assistant/attempt' || event.type === 'request/header' || event.type === 'request/context') return fallback()
+    if (event.type === 'assistant/attempt' || event.type === 'request/header' ||
+      event.type === 'request/context' || String(event.type) === 'image/offload' ||
+      event.type === 'compaction/summary') return null
   }
-  return fallback()
+  return null
+}
+
+export function lastContextSample(session: PressureSession): number | null {
+  const sample = lastContextUsage(session)
+  return sample ? sample.inputTokens + sample.outputTokens : null
 }

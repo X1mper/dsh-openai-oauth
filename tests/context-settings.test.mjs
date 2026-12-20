@@ -1,11 +1,13 @@
+import { engineContext } from './rc4-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import Schema from '@deepseek-ai/schemastery'
 import { readFileSync } from 'node:fs'
 // Exercise the shipped native model without importing unrelated browser widgets.
-const primitives = readFileSync(new URL('../node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js', import.meta.url), 'utf8')
-const modelSource = primitives.split('//#region lib/types/settings-form/form-model.js')[1].split('//#endregion')[0]
-const { SettingsFormModel } = await import('data:text/javascript;base64,' + Buffer.from(modelSource + '\nexport { SettingsFormModel }').toString('base64'))
+import { stripTypeScriptTypes } from 'node:module'
+const source = readFileSync(new URL('../node_modules/@deepseek-ai/dsh-client-ui-primitives/src/client/settings-form/form-model.ts', import.meta.url), 'utf8')
+const modelSource = stripTypeScriptTypes(source, {mode:'transform'}).replace("'@deepseek-ai/dsh-client-store'", JSON.stringify(import.meta.resolve('@deepseek-ai/dsh-client-store')))
+const { SettingsFormModel } = await import('data:text/javascript;base64,' + Buffer.from(modelSource).toString('base64'))
 import { CodexCompactionEngine } from '../lib/codex-compaction.js'
 import { Config } from '../lib/context-policy.js'
 import { hasSettingsFields, isCodexCapSchema, selectSettingsId, capField } from '../lib/context-settings-discovery.js'

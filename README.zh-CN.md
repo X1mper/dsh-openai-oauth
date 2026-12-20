@@ -7,13 +7,13 @@
 **用你的 ChatGPT 账户，写代码、查资料、做创作。**<br>
 对话、工具和权限仍由 Harness 管理。
 
-[![Release](https://img.shields.io/badge/release-v0.9.0-bba7ff?style=flat-square&labelColor=202736)](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.9.0) [![Harness](https://img.shields.io/badge/tested_with-Harness_0.2.2--rc.5-b6f38b?style=flat-square&labelColor=202736)](#compatibility) [![Node.js](https://img.shields.io/badge/node-%E2%89%A524.9-8bd5ca?style=flat-square&labelColor=202736)](#compatibility) [![License](https://img.shields.io/badge/license-MIT-e9c98b?style=flat-square&labelColor=202736)](LICENSE)
+[![Release](https://img.shields.io/badge/beta-v0.10.0--beta.1-bba7ff?style=flat-square&labelColor=202736)](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0-beta.1) [![Harness](https://img.shields.io/badge/tested_with-Harness_0.3.0--rc.4-b6f38b?style=flat-square&labelColor=202736)](#compatibility) [![Node.js](https://img.shields.io/badge/node-%E2%89%A524.9-8bd5ca?style=flat-square&labelColor=202736)](#compatibility) [![License](https://img.shields.io/badge/license-MIT-e9c98b?style=flat-square&labelColor=202736)](LICENSE)
 
 [English](README.md) · [Русский](README.ru.md) · **简体中文**
 
-[快速开始](#start) · [网页与图片](#tools) · [技术参考](guides/REFERENCE.zh-CN.md) · [发行说明](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.9.0)
+[快速开始](#start) · [网页与图片](#tools) · [技术参考](guides/REFERENCE.zh-CN.md) · [发行说明](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0-beta.1)
 
-**0.9.0 — 稳定版：** 包含测试版中的命名账户、设备代码登录和搜索修复。双真实账户同时使用及生产环境重启后的行为仍需验证。
+**0.10.0-beta.1** 适配 DeepSeek Harness 0.3.0-rc.4 和 Codex 0.179.0。共享计量器使用 Codex 最近一次请求衡量上下文占用，并保留完整计费用量。适配器每次只提交一个压缩分块。压缩引擎仍可拆分长对话并重试失败的请求。[兼容性说明](guides/context-usage-compat.md)。
 
 **0.9.0-beta.2 — 设备代码登录：** 在 Settings → OpenAI · Codex 选择账户并使用设备代码登录。在任意设备打开验证链接并输入一次性代码；Harness 服务器无需浏览器或回调端口。原有浏览器登录保留。不要与他人分享临时代码。
 
@@ -57,10 +57,10 @@
 ### 1 · 安装
 
 ```sh
-dsh plugin --profile web add github:X1mper/dsh-openai-oauth#v0.9.0
+dsh plugin --profile web add github:X1mper/dsh-openai-oauth#v0.10.0-beta.1
 ```
 
-安装后重启 Harness。需要压缩包？[发行页面](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.9.0)提供已编译的 `.tgz`。
+安装后重启 Harness。需要压缩包？[发行页面](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0-beta.1)提供已编译的 `.tgz`。
 
 <details>
 <summary>没有 <code>dsh</code> 命令，或使用 headless？</summary>
@@ -68,7 +68,7 @@ dsh plugin --profile web add github:X1mper/dsh-openai-oauth#v0.9.0
 使用你已安装的 Harness 启动器。例如：
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile web add github:X1mper/dsh-openai-oauth#v0.9.0
+npx @deepseek-ai/dsh plugin --profile web add github:X1mper/dsh-openai-oauth#v0.10.0-beta.1
 ```
 
 无界面使用时将 `web` 替换为 `headless`。各 profile 独立安装依赖。如果安装器未自动注册 bundle，请将 `dsh-openai-oauth` 加入该 profile 现有的 `dsh.profile.bundles` 列表。
@@ -136,10 +136,10 @@ npx @deepseek-ai/dsh --profile headless "分析这个代码仓库"
 
 ## 使用前了解这些
 
-- **验证环境：** Harness `0.2.2-rc.5`（离线类型检查与模拟 app-server 测试套件；真实 Codex 复核待进行）、Node.js `24.9+`；Codex 版本固定为 `0.177.3`。
+- **验证环境** 为 Harness `0.3.0-rc.4`、Node.js `24.22.3` 和 Codex `0.179.0`。Harness 0.2.2-rc.5 用户请使用 0.9.0。
 - **账户访问：** 需要拥有 Codex 权限的 ChatGPT 账户。模型、图片生成能力和配额取决于账户。
 - **页面读取：** 返回提取的文字，不是原始 HTML。HTTP `0` 表示状态码未知。普通 HTTP 获取可使用 `fetchProvider: http`。
-- **上下文：** 仅用于 Codex 的指示器区分上下文占用与计费用量。插件压缩需要按[兼容性指南](guides/context-usage-compat.md)替换现有后端；仅安装插件不会自动启用。`/compact` 仍使用 Harness 摘要；恢复不是无损重放。
+- **上下文** 使用最近一次已确认的请求。每个预设仅启用一个压缩引擎。Weave 需单独安装。[配置与限制](guides/context-usage-compat.md)。
 - **登录信息：** 由 Codex 独立管理，保存在 `~/.deepseek-harness/codex`，不会复制另一套 Codex 安装的登录状态。
 
 ## 工作原理

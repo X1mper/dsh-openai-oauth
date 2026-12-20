@@ -26,10 +26,10 @@ test('context registers translations but no standalone composer item',()=>{
  exports.applyContextIndicator({locale:{register:()=>()=>{}},effect:fn=>fn(),slots:{inject:()=>slots++}})
  assert.equal(slots,0)
 })
-test('indicator renders estimate marker and accessible bounded percentage without billing',()=>{
+test('indicator renders a confirmed sample and accessible bounded percentage without billing',()=>{
  const node=render({next:route})
  const s=JSON.stringify(node)
- assert.ok(s.includes('≈'));assert.ok(s.includes('aria-valuenow'))
+ assert.ok(!s.includes('≈'));assert.ok(s.includes('aria-valuenow'))
  assert.ok(!s.includes('403011'))
  assert.ok(!source.includes('fetch('));assert.ok(!source.includes('setInterval'))
 })

@@ -17,6 +17,7 @@ export declare class CodexUsageTracker {
     private reported;
     private context;
     contextUsage(): ContextUsage | null;
+    invalidateContext(): void;
     checkpoint(): Snapshot;
     restore(value: unknown): boolean;
     update(tokenUsage: unknown): void;

@@ -3,6 +3,8 @@
 This describes the 0.6.1 release. Restart Harness after upgrading from 0.5.x: the old monolithic plugin must release its registrations before the independent components start.
 The integration targets Harness 0.2.1-rc.5 and Codex app-server 0.166.0.
 
+For Harness 0.3.0-rc.4 see the [shared token meter and compaction guide](context-usage-compat.md).
+
 ## Components
 
 Open **Settings → OpenAI · Codex → Manage components** to reach Harness's
@@ -58,18 +60,17 @@ state uses the native response envelope; old saved adapter state remains readabl
 Normal requests never silently summarize their own history. Transport overflow
 and provider context errors return `CONTEXT_WINDOW_EXCEEDED` so Harness can run
 its installed compaction backend and retry against the resulting canonical history.
-Auxiliary summarization requests retain bounded chunking for exceptionally large
-inputs. The normal transport input guard uses 1,000,000 UTF-16 code units,
-leaving headroom below Codex's transport ceiling. The 200,000-character auxiliary
-summary budget is separate from both this guard and the model's token context
-window. After cancellation, the adapter rebuilds the exact canonical history in
+Compaction engines own chunking. Each request carries its original input up to
+the adapter transport limit of 1,000,000 UTF-16 code units. An oversized
+request returns an overflow to the engine. Other auxiliary tasks still have a
+separate recovery budget. After cancellation, the adapter rebuilds the exact canonical history in
 a new thread; cancellation alone does not trigger summarization.
 
 ## Idle policy
 
 The native settings form saves live values through Harness's configuration forms:
 
-- `idleMinutes`: **30** by default; `0` disables idle compaction.
+- `idleMinutes` defaults to **0**, which disables idle compaction.
 - `minHistoryTokens`: **16,000** by default; smaller histories are skipped.
 
 The check runs before continuing a conversation, not as a background timer.

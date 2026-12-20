@@ -20,5 +20,7 @@ export declare class CodexCompactionEngine extends BasicCompactionEngine {
     private readonly thresholdTokens?;
     constructor(ctx: Context, config?: CodexCompactionConfig);
     compactIfNeeded(agent: Agent, trigger: CompactionTrigger, signal: AbortSignal): Promise<CompactionResult | null>;
+    private onlyCheckpoints;
+    compactRegion(...args: Parameters<BasicCompactionEngine['compactRegion']>): Promise<CompactionResult>;
 }
 export default CodexCompactionEngine;

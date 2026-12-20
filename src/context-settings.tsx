@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
-import { SettingsForm, SettingsFormModel, SettingsValueField, settingsNumberField } from '@deepseek-ai/dsh-client-ui-primitives'
+import { SettingsForm, SettingsFormModel, SettingsValueField, settingsNumberField } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { ContextPolicyConfig } from './context-policy.js'
 
@@ -18,7 +18,7 @@ export function ContextSettings({ scope, ru }: { scope: ConfigForm<ContextPolicy
     {(['idleMinutes', 'minHistoryTokens'] as const).map(field => <SettingsValueField key={field}
       id={`codex-${field}`} numeric disabled={!state.writable}
       label={field === 'idleMinutes' ? (ru ? 'Сжимать после простоя, минут' : 'Compact after idle minutes') : (ru ? 'Минимальный объём истории, токенов' : 'Minimum history tokens')}
-      hint={field === 'idleMinutes' ? (ru ? 'По умолчанию 30 минут. 0 отключает сжатие по времени. Проверяется перед продолжением диалога.' : 'Default: 30 minutes. 0 disables idle compaction. Checked before continuing a conversation.') : (ru ? 'Короткие диалоги не сжимаются. Это оценка объёма, а не счёт за использование.' : 'Short conversations are skipped. This is a size estimate, not a usage bill.')}
+      hint={field === 'idleMinutes' ? (ru ? 'По умолчанию выключено. 0 отключает сжатие по времени. Проверяется перед продолжением диалога.' : 'Idle compaction is off by default. Set 0 to disable it. Checked before continuing a conversation.') : (ru ? 'Короткие диалоги не сжимаются. Это оценка объёма, а не счёт за использование.' : 'Short conversations are skipped. This is a size estimate, not a usage bill.')}
       overriddenLabel={ru ? 'Изменено' : 'Overridden'} resetLabel={ru ? 'По умолчанию' : 'Reset to default'} invalidLabel={ru ? 'Введи число' : 'Enter a number'}
       {...state[field]} onEdit={text => actions.edit(field, text)} onReset={() => actions.resetField(field)} />)}
   </SettingsForm>

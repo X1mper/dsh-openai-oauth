@@ -130,3 +130,16 @@ test('JSON-RPC failures preserve code and structured data without JSON in the me
   })
   assert.equal(server.pending.size, 0)
 })
+
+test('a nonblocking read neither steals future events nor forgets process failure',async()=>{
+  const { AppServer } = await import('../lib/app-server.js')
+  const s=new AppServer()
+  assert.equal(s.tryNextEvent('thread'),undefined)
+  const e={method:'item/tool/call',params:{callId:'call-1'}}
+  s.queue('thread').push(e)
+  assert.equal(s.tryNextEvent('another'),undefined)
+  assert.equal(s.tryNextEvent('thread'),e)
+  assert.equal(s.tryNextEvent('thread'),undefined)
+  s.queue('thread').fail(new Error('closed'))
+  assert.throws(()=>s.tryNextEvent('thread'),/closed/)
+})

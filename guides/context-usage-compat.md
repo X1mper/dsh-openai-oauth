@@ -1,34 +1,28 @@
-# Codex context indicator and pressure backend (0.7.0)
+# Context pressure and compaction in 0.10.0-beta.1
 
-## No host patches
+## One meter for Harness 0.3.0-rc.4
 
-This release uses public plugin services and slots. It does not patch Harness files, modify its built-in context meter implementation, or change historical billing. Cumulative usage remains billing; validated latest-request `contextUsage` is a separate occupancy sample.
+The bundle disables the stock `token-meter` entry and registers one subclass through `dsh-openai-oauth/token-meter`. The host continues to own node prices, image pricing, accounting projections and service disposal. Other providers use the inherited meter. A custom meter already registered in your profile needs a single owner before enabling this bundle.
 
-## Indicator
+For Codex routes the host's `ctx.tokenMeter.measure()` reads the last validated input and output sample. Aggregate deltas, cache counters and reasoning stay in the original event for billing. The host's `contextPressure()` prompt field excludes output. The Codex composer indicator reads a separate measured projection. Consumers reading raw usage directly may still see the full sum.
 
-The bundle registers `dsh-openai-oauth/context-indicator`. A custom session projection travels through Harness's existing session transport; there is no new HTTP endpoint or polling. It retains only numeric surface-node prices and route metadata, not conversation text or a duplicate log.
+A replacement, a failed attempt, a route change or native compaction invalidates occupancy until the next sample. The numeric pressure API returns a `none` baseline and zero pressure while the measurement is unavailable. The context may still contain messages. Node prices remain available for range selection, manual compaction and confirmed overflow recovery. Appended, unsent input has no server sample yet.
 
-The composer shows one **Codex** quota button only when the effective selection is `openai-codex`. Reported quota percentages remain on the button; context details live inside its popover. Pending model changes suppress the previous route's values. Capacity must match the same durable provider/model; no model window is hardcoded.
+## Choose a single engine per preset
 
-The displayed approximate total uses the last valid request sample plus estimated subsequent growth, or fixed-density surface/tool estimates after replacement. It is neither billing nor ChatGPT quota. The tooltip explains that hidden provider/image overhead and in-flight output may be missing. Offload invalidates stale fallback values: unavailable is preferable to a made-up number. The plugin hides the native context and billing widgets in the same composer while its Codex button is mounted. Removing that control or switching to another provider restores the native widgets. This is a presentation-only selector pinned to rc.5; native billing data is unchanged.
+The bundle provides metering without installing an extra compaction engine. Keep the existing backend, or use a compatible separate plugin such as [Weave](https://github.com/NightFrost42/dsh-compaction-weave). Replace any explicit `dsh-openai-oauth/compaction` entry before enabling another engine. Avoid multiple idle policies. Idle compaction in this bundle defaults to off.
 
-## Compaction activation (explicit)
+The optional `dsh-openai-oauth/compaction` backend continues to support an absolute `thresholdTokens` cap. Configure it only in the preset's existing compaction group. Other engines own their thresholds, retries and retention rules. A single compaction request creates one tool-free auxiliary Codex turn. The adapter returns transport overflow above 1,000,000 UTF-16 code units. A long history can require several engine requests. Native Codex server compaction is independent.
 
-Installing the release enables the indicator, **not** automatic backend replacement. In the existing isolated compaction group, replace ONLY the module name of the existing entry:
+## Account routes and compatibility
 
-```yaml
-- id: compaction-basic
-  name: dsh-openai-oauth/compaction
-  # preserve your existing config
-```
+The rc.4 account endpoint uses required host authentication and accepts the owner principal. Local requests pass the loopback and origin checks. Remote controls require a profile-specific trusted service named by `codex-account.config.remoteAccessService` that implements `accepts(request): boolean`. This optional integration is specific to the deployment. Missing service or rejected access denies remote controls.
 
-Keep its id, scope and configuration. Keep `auto:true` (the default). Do not install a second engine. This module subclasses BasicCompactionEngine and uses its public region transaction. The rc.5 type contract explicitly dispatches automatic compaction through overrides of `compactIfNeeded`; broader docs describe `summarize` as the primary extension hook, so compatibility is pinned and tested against **0.2.2-rc.5** (offline type-check and mock suite; live Codex re-verification pending), not promised for arbitrary future releases.
+## Verification and rollback
 
-Native manual compaction and provider-confirmed overflow recovery remain unchanged. Non-Codex pressure delegates to Basic. During a model switch involving Codex, proactive work waits for the durable header to match the assembled route rather than summarize under the previous provider. This capture supports stock Harness model selection, not arbitrary late routing middleware.
+Run `npm test` with Node 24.9 or later. To audit a decompressed v4 session offline, pipe JSONL to `node scripts/audit-compactions.mjs` in the source checkout. It prints only counters, event positions and durations. It never writes to the original session.
 
-Pressure does not re-summarize a checkpoint plus a few tiny exchanges. The selected span must contain meaningful additional material (at least 1,024 estimated tokens and half the checkpoint size). This guard is reconstructed from the current surface, including after replay. Provider-confirmed overflow can still force native reduction.
-
-Within a pressure-compaction pass, estimated fixed overhead is preserved across the engine's own pruning/replacement rather than declaring success solely because a replacement invalidated the provider sample. The retained-history budget accounts for that overhead. These remain conservative estimates, not a guarantee of the next provider request's size; route and unrelated-history invalidation are unchanged.
+Back up the profile before upgrading. To roll back, restore the previous plugin archive and its matching profile and Harness version together, then restart between turns. Existing usage records remain intact.
 
 ## Shared tools
 
@@ -42,12 +36,6 @@ Search and images remain available across providers. Codex fetch is global, not 
 - id: codex-web-fetch
   disabled: true
 ```
-
-## Verification and limits
-
-Tests use real Session, TokenMeter, model-selection middleware, projection registry and inherited compaction transactions. They cover billing separation, replacement, serialized replay, route changes, cancellation, bounded overflow recovery, and additional compaction after new work. Model summaries are controlled test doubles, not claims of live-provider or full JSONL-storage end-to-end coverage.
-
-Local shrink checks remain heuristic and may reject a non-shrinking summary after provider cost. Pending input and hidden provider overhead are not predicted exactly. Restart Harness and refresh the Web page after upgrading so both server projection and compiled client are loaded.
 
 ## Dynamic tool permission boundary (0.7.0)
 

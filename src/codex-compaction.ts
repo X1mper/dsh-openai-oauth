@@ -6,7 +6,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { toolPairingBalancedBefore, toolPairingBalancedAfter, isCompactCheckpointSource } from '@deepseek-ai/dsh-compaction'
 import type { CompactionTrigger, CompactionResult } from '@deepseek-ai/dsh-compaction'
 import { isCodexProvider } from './codex-route.js'
-import { estimateContextPressure } from './context-pressure.js'
+import { lastContextSample } from './context-pressure.js'
 import { budgets, policyFor, selectRange } from './pressure-policy.js'
 
 import Schema from '@deepseek-ai/schemastery'
@@ -67,47 +67,38 @@ export class CodexCompactionEngine extends BasicCompactionEngine {
     const policy = policyFor(this.config, target)
     const info = await this.ctx.llm.resolveModelInfo(target.provider, target.model, signal)
     const { threshold, retain } = budgets({ ...policy, thresholdTokens: readThreshold(this.thresholdTokens) }, info.context?.contextWindow ?? 0, header.config.maxTokens ?? info.defaultMaxTokens ?? 0)
-    const meter = this.ctx.tokenMeter
-    let measurement = meter.measure(agent.session)
-    const initial = estimateContextPressure(agent.session, measurement).totalTokens
-    if (initial < threshold) return null
-    // Capture before our pruner invalidates the sample. Local to this invocation.
-    let correction = Math.max(0, initial - measurement.surfaceTokens)
+    const occupied = lastContextSample(agent.session)
+    if (occupied === null || occupied < threshold) return null
+    // Price only the span to retain locally. Never feed an estimated residual
+    // back into a second summary. The next decision needs a new Codex sample.
     this.ctx.get('toolResultPruner')?.pruneSession(agent.session)
-    let result: CompactionResult | null = null
-    for (let attempt = 0; attempt <= policy.compactionRetries; attempt++) {
-      signal.throwIfAborted()
-      measurement = meter.measure(agent.session)
-      const before = Math.max(estimateContextPressure(agent.session, measurement).totalTokens, measurement.surfaceTokens + correction)
-      if (before < threshold) return result
-      const fixed = Math.max(0, before - measurement.surfaceTokens)
-      const range = selectRange(agent.session, measurement.nodes, Math.max(0, retain - fixed))
-      if (!range) return result
-      // Both public boundaries must be balanced, including inherited histories.
-      const start = measurement.nodes.find(node => node.seq === range.start)!.seq
-      const end = measurement.nodes.find(node => node.seq === range.end)!.seq
-      if (!toolPairingBalancedBefore(agent.session, start) || !toolPairingBalancedAfter(agent.session, end)) return result
-      const candidate = agent.session.eventAt(start)
-      if (candidate?.type === 'user/message' && candidate.data.source && isCompactCheckpointSource(candidate.data.source)) {
-        const checkpoint = measurement.nodes.find(node => node.seq === start)!.tokens
-        const startIndex = measurement.nodes.findIndex(node => node.seq === start)
-        const endIndex = measurement.nodes.findIndex(node => node.seq === end)
-        // Replacement checkpoints have newer sequence IDs than their retained tail.
-        const fresh = measurement.nodes.slice(startIndex + 1, endIndex + 1).reduce((sum, node) => sum + node.tokens, 0)
-        // A checkpoint plus a few small tool exchanges is not a useful new span.
-        // This survives replay and fresh provider samples; native overflow bypasses it.
-        if (fresh < Math.max(1024, checkpoint / 2)) return result
-      }
-      result = await this.compactRegion(start, end, agent, signal)
-      // Only this successful, owned replacement may retain the measured overhead.
-      correction = fixed
-      const after = Math.max(estimateContextPressure(agent.session, meter.measure(agent.session)).totalTokens, meter.measure(agent.session).surfaceTokens + correction)
-      if (after < threshold) return result
-      // Compare like-for-like surface estimates, not the provider sample with
-      // the necessarily heuristic estimate after structural replacement.
-      if (meter.measure(agent.session).surfaceTokens >= measurement.surfaceTokens) throw new Error('Codex compaction made no estimated surface progress')
+    const { nodes } = this.ctx.tokenMeter.measure(agent.session)
+    const range = selectRange(agent.session, nodes, retain)
+    if (!range || !toolPairingBalancedBefore(agent.session, range.start) ||
+        !toolPairingBalancedAfter(agent.session, range.end)) return null
+    if (this.onlyCheckpoints(agent, range.start, range.end)) return null
+    return this.compactRegion(range.start, range.end, agent, signal)
+  }
+
+  private onlyCheckpoints(agent: Agent, start: number, end: number): boolean {
+    const surface = agent.session.surface.nodes
+    const from = surface.findIndex(seq => seq === start)
+    const to = surface.findIndex(seq => seq === end)
+    if (from < 0 || to < from) throw new Error('Compaction range no longer on the surface')
+    return surface.slice(from, to + 1).every(seq => {
+      const event = agent.session.eventAt(seq)
+      return event?.type === 'user/message' && !!event.data.source && isCompactCheckpointSource(event.data.source)
+    })
+  }
+
+  // Overflow and model-switch recovery can call compactRegion directly.
+  // Reject a no-op before the host creates a new compaction/start marker.
+  override async compactRegion(...args: Parameters<BasicCompactionEngine['compactRegion']>): Promise<CompactionResult> {
+    const [start, end, agent] = args
+    if (isCodexProvider(agent.session.requestHeader()?.config.provider) && this.onlyCheckpoints(agent, start, end)) {
+      throw new Error('Codex compaction skipped: the range contains only a previous summary')
     }
-    throw new Error('Codex context remains above threshold after configured compaction attempts')
+    return super.compactRegion(...args)
   }
 }
 export default CodexCompactionEngine

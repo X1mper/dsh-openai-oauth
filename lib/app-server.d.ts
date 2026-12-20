@@ -38,6 +38,8 @@ export declare class AppServer {
     /** Resume only an exact, completed checkpoint, never a stale tool RPC. */
     resumeCompletedThread(threadId: string, turnId: string, cwd?: string): Promise<boolean>;
     releaseThread(threadId: string): Promise<void>;
+    /** No waiter, timer or read-ahead. Thread queues have a single consumer. */
+    tryNextEvent(threadId: string): ServerEvent | undefined;
     nextEvent(threadId: string, signal?: AbortSignal): Promise<ServerEvent>;
     respond(id: string | number, result: JsonObject): void;
     interrupt(threadId: string, turnId: string): Promise<void>;

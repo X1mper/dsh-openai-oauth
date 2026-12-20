@@ -1,4 +1,10 @@
+# Replace only the stock rc.4 meter. Provider billing stays in the original journal.
+- id: token-meter
+  name: '@deepseek-ai/dsh-token-meter'
+  disabled: true
 - insert:
+    - id: codex-token-meter
+      name: dsh-openai-oauth/token-meter
     - id: codex-runtime
       name: dsh-openai-oauth/runtime
     - id: llm-codex-app-server

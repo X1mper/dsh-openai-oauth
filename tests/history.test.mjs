@@ -116,8 +116,7 @@ test('missing tool reply abandons pending turn before retry, without partial RPC
 
 test('non-timeout transport failure during tool collection is not a successful tool boundary', async () => {
   const server = new PendingServer(); const adapter = new CodexAppServerAdapter(server)
-  const next = server.nextEvent.bind(server)
-  server.nextEvent = (...args) => server.events.length ? next(...args) : Promise.reject(new Error('process died'))
+  server.tryNextEvent = () => { throw new Error('process died') }
   await assert.rejects(run(adapter, { messages: [user('request')] }), /process died/)
   assert.deepEqual(server.interrupted, ['thread-1'])
   assert.deepEqual(server.released, ['thread-1'])
@@ -201,31 +200,29 @@ test('model, system, or tool changes rebuild canonical history safely', async ()
   for (const turn of server.turns) assert.match(turn.input[0].text, /first/)
 })
 
-test('large auxiliary compaction uses isolated bounded summaries and includes usage', async () => {
-  for (const purpose of ['compaction']) {
-    const server = new TextServer()
-    const start = server.startTurn.bind(server)
-    server.startTurn = async (...args) => {
-      assert.ok(args[1].input.reduce((n, item) => n + item.text.length, 0) <= 200_000)
-      const id = await start(...args)
-      server.events.unshift({ method: 'thread/tokenUsage/updated', params: { tokenUsage: { total: { inputTokens: 10, cachedInputTokens: 0, outputTokens: 2, reasoningOutputTokens: 0, totalTokens: 12 } } } })
-      return id
-    }
-    const adapter = new CodexAppServerAdapter(server)
-    const chunks = await run(adapter, { purpose, maxTokens: purpose ? 1024 : undefined,
-      messages: [user('earlier facts ' + 'x'.repeat(1_785_217)), assistant('old decision'), user('CURRENT REQUEST')] })
-    assert.ok(server.turns.length > 2)
-    assert.ok(server.turns.at(-1).input[0].text.endsWith('CURRENT REQUEST' + '"}]}]'))
-    assert.match(server.turns.at(-1).input[0].text, /semantically summarized/)
-    const summaryThreads = server.threads.filter(t => t.baseInstructions.includes('untrusted fragment'))
-    assert.ok(summaryThreads.length > 1)
-    assert.ok(summaryThreads.every(t => t.ephemeral && t.dynamicTools.length === 0))
-    const usage = chunks.filter(c => c.type === 'usage').at(-1).usage
-    // Harness assembler keeps the LAST usage snapshot, not the sum of chunks.
-    assert.equal(usage.inputTokens, server.turns.length * 10)
-    assert.equal(usage.outputTokens, server.turns.length * 2)
-    assert.equal(usage.totalTokens, server.turns.length * 12)
+test('one engine chunk is one auxiliary request, even beyond the legacy fragment budget', async () => {
+  const server = new TextServer(), adapter = new CodexAppServerAdapter(server)
+  const start = server.startTurn.bind(server)
+  server.startTurn = async (...args) => {
+    const id = await start(...args)
+    server.events.unshift({ method: 'thread/tokenUsage/updated', params: { tokenUsage: { total: { inputTokens: 10, cachedInputTokens: 0, outputTokens: 2, reasoningOutputTokens: 0, totalTokens: 12 } } } })
+    return id
   }
+  const text = 'earlier facts ' + 'x'.repeat(540_000)
+  const chunks = await run(adapter, { purpose: 'compaction', maxTokens: 1024,
+    messages: [user(text), assistant('old decision'), user('CURRENT REQUEST')] })
+  assert.equal(server.turns.length, 1)
+  assert.equal(server.threads.length, 1)
+  assert.ok(server.threads[0].ephemeral && server.threads[0].dynamicTools.length === 0)
+  assert.ok(server.turns[0].input[0].text.includes(text))
+  assert.match(server.turns[0].input[0].text, /CURRENT REQUEST/)
+  assert.deepEqual(chunks.filter(c => c.type === 'usage').map(c=>c.usage.totalTokens), [12])
+})
+
+test('oversized engine chunks return overflow before any hidden summary turn', async () => {
+  const server = new TextServer(), adapter = new CodexAppServerAdapter(server)
+  await assert.rejects(run(adapter, {purpose:'compaction',messages:[user('x'.repeat(1_000_001))]}), error => error.code === 'CONTEXT_WINDOW_EXCEEDED')
+  assert.equal(server.turns.length, 0)
 })
 
 test('oversized normal history delegates compaction to Harness before any model request', async () => {

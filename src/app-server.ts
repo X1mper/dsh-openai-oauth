@@ -27,6 +27,11 @@ class EventQueue {
     this.waiters = []
   }
 
+  takeAvailable(): ServerEvent | undefined {
+    if (this.failure !== undefined) throw this.failure
+    return this.values.shift()
+  }
+
   take(signal?: AbortSignal): Promise<ServerEvent> {
     if (signal?.aborted) return Promise.reject(signal.reason)
     if (this.failure !== undefined) return Promise.reject(this.failure)
@@ -283,6 +288,11 @@ export class AppServer {
         if (owner === threadId) this.turnThreads.delete(turnId)
       }
     }
+  }
+
+  /** No waiter, timer or read-ahead. Thread queues have a single consumer. */
+  tryNextEvent(threadId: string): ServerEvent | undefined {
+    return this.queue(threadId).takeAvailable()
   }
 
   nextEvent(threadId: string, signal?: AbortSignal): Promise<ServerEvent> {

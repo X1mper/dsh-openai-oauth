@@ -13,7 +13,7 @@ const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.Modu
 const exports = {}
 let mappedAccounts
 
-vm.runInNewContext(compiled, { exports, require: name => name === 'react' ? { useState: () => [mappedAccounts, () => {}], useEffect() {} } : name === './account-ui.js' ? accountUI : name === './codex-route.js' ? codexRoute : name === './context-indicator-client.js' ? contextIndicator : createRequire(import.meta.url)(name) })
+vm.runInNewContext(compiled, { exports, require: name => name==='./appearance.js'?{useAppearance:()=>'original'}: name === 'react' ? { useState: () => [mappedAccounts, () => {}], useEffect() {} } : name === './account-ui.js' ? accountUI : name === './codex-route.js' ? codexRoute : name === './context-indicator-client.js' ? contextIndicator : createRequire(import.meta.url)(name) })
 const render = selection => exports.CodexLimits({ t: () => '', useProjection: key => { assert.equal(key, 'modelSelection'); return selection } })
 const route = provider => ({ provider, model: 'test' })
 
@@ -48,8 +48,8 @@ test('named slug and retained aliases resolve only through fetched account metad
 })
 
 test('native meter hide is restricted to the composer containing Codex controls', () => {
-  assert.ok(source.includes('[data-composer-dock]:has([data-codex-limits]) > .JObwrW_root,'))
-  assert.ok(source.includes('[data-composer-dock]:has([data-codex-limits]) [data-composer-stat="usage"]{display:none}'))
+  assert.ok(source.includes('[data-composer-dock]:has([data-codex-limits][data-measured=true]) > span[style*="--dsh-context-"]:has(button[aria-haspopup=dialog])'))
+  assert.ok(!source.includes('JObwrW_root'))
   assert.ok(source.includes('<CodexContextIndicator useProjection={useProjection}'))
 })
 test('polling effect aborts on child cleanup', () => {

@@ -1,3 +1,4 @@
+import { engineContext } from './rc4-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Context } from '@deepseek-ai/cordis'
@@ -14,10 +15,10 @@ test('schema and constructor accept cap without leaking it to Basic', () => {
  assert.equal(CodexCompactionEngine.Config.dict.thresholdTokens.meta.volatile,true)
  const config=CodexCompactionEngine.Config({auto:false,thresholdTokens:200000})
  assert.equal(config.thresholdTokens.get(),200000)
- const engine=new CodexCompactionEngine(new Context(),config)
+ const engine=new CodexCompactionEngine(engineContext(),config)
  assert.equal(engine.config.thresholdTokens,undefined)
  for(const cap of [0,-1,1.5,Infinity,Number.MAX_SAFE_INTEGER+1]) {
-  assert.throws(()=>new CodexCompactionEngine(new Context(),{auto:false,thresholdTokens:cap}))
+  assert.throws(()=>new CodexCompactionEngine(engineContext(),{auto:false,thresholdTokens:cap}))
  }
- assert.throws(()=>new CodexCompactionEngine(new Context(),{auto:false,unknown:1}))
+ assert.throws(()=>new CodexCompactionEngine(engineContext(),{auto:false,unknown:1}))
 })

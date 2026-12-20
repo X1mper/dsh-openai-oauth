@@ -5,7 +5,7 @@ import { isCodexProvider } from './codex-route.js'
 export const name = 'codex-context-policy'
 export const inject = ['agents', 'tokenMeter', 'compaction']
 export const Config = z.object({
-  idleMinutes: z.number().min(0).max(525600).default(30).volatile().description('Compact after this many idle minutes. 0 disables idle compaction.'),
+  idleMinutes: z.number().min(0).max(525600).default(0).volatile().description('Compact after this many idle minutes. 0 disables idle compaction.'),
   minHistoryTokens: z.number().step(1).min(1).default(16000).volatile().description('Skip small histories below this estimated token count.'),
 })
 export interface ContextPolicyConfig { idleMinutes?: number; minHistoryTokens?: number }
@@ -44,7 +44,7 @@ type LiveNumber = { get(): number }
 interface LiveConfig { idleMinutes?: number | LiveNumber; minHistoryTokens?: number | LiveNumber }
 function values(config: LiveConfig) {
   const read = (value: number | LiveNumber | undefined, fallback: number) => typeof value === 'object' ? value.get() : value ?? fallback
-  const idleMinutes = read(config.idleMinutes, 30), minHistoryTokens = read(config.minHistoryTokens, 16000)
+  const idleMinutes = read(config.idleMinutes, 0), minHistoryTokens = read(config.minHistoryTokens, 16000)
   if (!Number.isFinite(idleMinutes) || idleMinutes < 0 || idleMinutes > 525600
     || !Number.isSafeInteger(minHistoryTokens) || minHistoryTokens < 1) throw new Error('Invalid Codex context policy')
   return { idleMinutes, minHistoryTokens }

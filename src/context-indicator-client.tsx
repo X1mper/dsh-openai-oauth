@@ -12,9 +12,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 }
 const NS = 'codexContext'
 export const contextDictionaries = {
-  en: { label: 'Codex context', estimate: 'estimate', sample: 'last request + estimated growth', unknown: 'not available', details: 'Approximate occupied context, not billing or ChatGPT quota. Hidden image/provider overhead and in-flight output may be missing.' },
-  ru: { label: 'Контекст Codex', estimate: 'оценка', sample: 'последний запрос + оценка прироста', unknown: 'нет данных', details: 'Приблизительно занятый контекст, не billing и не квота ChatGPT. Скрытые затраты провайдера/изображений и текущий незавершённый ответ могут не учитываться.' },
-  zh: { label: 'Codex 上下文', estimate: '估算', sample: '最近请求 + 估算增量', unknown: '暂无数据', details: '估算的上下文占用，不是计费用量或 ChatGPT 配额。可能不包括隐藏的图片/提供方开销及正在生成的输出。' },
+  en: { label: 'Codex context', estimate: 'estimate', sample: 'last request', unknown: 'not available', details: 'Last measured Codex request, including output. New messages are counted after the next measurement.' },
+  ru: { label: 'Контекст Codex', estimate: 'оценка', sample: 'последний запрос', unknown: 'нет данных', details: 'Последний замер Codex с учётом ответа. Новые сообщения учтутся после следующего замера.' },
+  zh: { label: 'Codex 上下文', estimate: '估算', sample: '最近请求', unknown: '暂无数据', details: '上次 Codex 请求的实测值，包含输出。新消息将在下一次测量后计入。' },
 }
 export function contextForRoute(view: CodexContextView | null | undefined, route: { provider: string; model: string } | null | undefined): CodexContextView | null {
   return route && isCodexProvider(route.provider) && view?.provider === route.provider && view.model === route.model ? view : null
@@ -25,14 +25,14 @@ export function CodexContextIndicator({ t, useProjection }: { t: TranslateNS<typ
   const route = selection?.next ?? selection?.lastUsed
   if (!isCodexProvider(route?.provider)) return null
   const view = contextForRoute(raw, route)
-  const total = view?.totalTokens
+  const total = view?.source === 'contextUsage' ? view.totalTokens : null
   const capacity = view?.capacity
   const percent = total != null && capacity != null ? Math.round(total / capacity * 100) : null
   const amount = total == null ? t('unknown') : total.toLocaleString() + (capacity != null ? ' / ' + capacity.toLocaleString() : '')
   const source = view?.source === 'contextUsage' ? t('sample') : t('estimate')
   return <span data-codex-context="" title={t('details')} style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--dsw-alias-label-secondary)', padding: '4px 8px', border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 8 }}>
     <span>{t('label')}</span>
-    <span>{total != null ? '≈ ' : ''}{amount}{percent === null ? '' : ' · ' + percent + '%'}</span>
+    <span>{amount}{percent === null ? '' : ' · ' + percent + '%'}</span>
     {total != null && <span style={{ opacity: 0.75 }}>({source})</span>}
     {percent !== null && <span role="meter" aria-label={t('label')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, percent))} aria-valuetext={amount} style={{ display: 'inline-block', width: 42, height: 4, background: 'var(--dsw-alias-interactive-bg-hover)', borderRadius: 3 }}>
       <span style={{ display: 'block', height: '100%', width: Math.min(100, Math.max(0, percent)) + '%', background: percent >= 90 ? 'var(--dsw-alias-state-warn-primary)' : 'var(--dsw-alias-label-secondary)', borderRadius: 3 }}/>

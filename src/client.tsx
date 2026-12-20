@@ -1,5 +1,6 @@
+import { Appearance } from './appearance.js'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import { Button, DisclosureRow, StateDot, SegmentedControl, Menu, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, DisclosureRow, StateDot, SegmentedControl, Menu, Input } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { hasSettingsFields, isCodexCapSchema, selectSettingsId } from './context-settings-discovery.js'
 import { CompactionSettings } from './compaction-settings.js'
 import { ContextSettings } from './context-settings.js'
@@ -310,6 +311,7 @@ export function OpenAiOAuthSection(props: Parameters<typeof AccountSection>[0] e
   }
   return <>
     <div style={{ ...styles.card, maxWidth: 680, marginBottom: 16 }}>
+      <Appearance ru={!!ru} />
       <div style={styles.row}>
         <span>{ru ? 'Аккаунт' : 'Account'}</span>
         <Menu

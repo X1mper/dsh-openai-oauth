@@ -1,10 +1,11 @@
+import { engineContext } from './rc4-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Context } from '@deepseek-ai/cordis'
 import { CodexCompactionEngine } from '../lib/codex-compaction.js'
 
 function fixture({occupancy=100, surface=900, aggregate=99000, afterSurface=200, thresholdTokens}={}) {
- const ctx=new Context()
+ const ctx=engineContext()
  ctx.provide('tokenMeter');ctx.provide('llm')
  const header={config:{provider:'openai-codex',model:'test',maxTokens:0},tools:[]}
  const events=[
@@ -43,7 +44,7 @@ test('warm-up true pressure protects checkpoint immediately and after engine rep
  assert.ok(await h.backend.compactIfNeeded(h.agent,'pressure',new AbortController().signal))
  assert.equal(h.counts().regions,1)
  assert.equal(await h.backend.compactIfNeeded(h.agent,'pressure',new AbortController().signal),null)
- const replayCtx=new Context()
+ const replayCtx=engineContext()
  for(const service of ['tokenMeter','llm']){replayCtx.provide(service);replayCtx.set(service,h.ctx[service])}
  const replay=new CodexCompactionEngine(replayCtx,{auto:false,maxTokens:100,headroomTokens:0,retainTokens:100})
  replay.compactRegion=()=>{throw new Error('checkpoint must not be compacted')}

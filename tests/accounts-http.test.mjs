@@ -31,3 +31,30 @@ test('account APIs isolate status and mutations, reject unsafe and cross-origin 
  assert.equal((await request('DELETE','/default')).status,400)
  } finally {await rm(root,{recursive:true,force:true})}
 })
+
+test('rc.4 account component requires an authenticated owner and explicit remote admission', async () => {
+  const component = (await import('../lib/component-account.js')).default
+  function mount(config, accepts) {
+    let route
+    component.apply({
+      webServer: { register(r) { route=r; return () => {} } },
+      effect: f => f(),
+      get: key => key === 'profileAccess' ? { accepts } : undefined,
+      codexRuntime: { accounts: { list: () => [] } },
+    }, component.Config(config))
+    assert.equal(route.auth, 'required')
+    return async (kind='owner',site='same-origin')=>{
+      const req={method:'GET',url:'/api/codex-oauth/accounts',headers:{host:'example.test','sec-fetch-site':site},socket:{remoteAddress:'192.0.2.1'}}
+      const res={writeHead(status){this.status=status},end(){}}
+      await route.handler(req,res,{principal:{kind}})
+      return res.status
+    }
+  }
+  assert.equal(await mount({},()=>true)(),403)
+  const config={remoteAccessService:'profileAccess'}
+  assert.equal(await mount(config,()=>false)(),403)
+  const allowed=mount(config,()=>true)
+  assert.equal(await allowed('guest'),403)
+  assert.equal(await allowed('owner','cross-site'),403)
+  assert.equal(await allowed(),200)
+})

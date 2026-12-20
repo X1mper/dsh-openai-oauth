@@ -40,7 +40,7 @@ test('client registers a compact quota pill with accessible localized popover de
  const ts=require('typescript')
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText
  const exported={}
- vm.runInNewContext(compiled,{exports:exported,require:name=>name==='./account-ui.js'?accountUI:name==='./codex-route.js'?codexRoute:name==='react'?react:name==='./context-indicator-client.js'?contextIndicator:require(name),Date,Intl,window:{innerWidth:1024}})
+ vm.runInNewContext(compiled,{exports:exported,require:name=>name==='./appearance.js'?{useAppearance:()=>'original'}:name==='./account-ui.js'?accountUI:name==='./codex-route.js'?codexRoute:name==='react'?react:name==='./context-indicator-client.js'?contextIndicator:require(name),Date,Intl,window:{innerWidth:1024}})
  const ctx={locale:{register(ns,language,dict){dictionaries[language]=dict;return()=>{}}},effect(fn){fn()},slots:{inject(_slot,fn){fn()},register(options,Component){registrations.push({options,Component});return()=>{}}}}
  exported.applyLimits(ctx)
  const registration=registrations.find(r=>r.options.id==='codex-account-limits')

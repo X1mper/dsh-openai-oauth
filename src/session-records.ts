@@ -10,7 +10,7 @@ let append: AppendRecord | undefined
 
 /** Load the host peer once at plugin activation, not in standalone adapters. */
 export async function initializeSessionRecords(): Promise<void> {
-  const api = await import('@deepseek-ai/dsh-session')
+  const api = await import('@deepseek-ai/dsh-session-store')
   append = (api as unknown as { appendPluginRecord?: AppendRecord }).appendPluginRecord
 }
 

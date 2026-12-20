@@ -16,7 +16,7 @@ test('idle threshold is 30 minutes and durable compaction prevents restart loops
 function harness(config, {tokens=20000,fail=false}={}){
  const handlers=new Map();let calls=0,nextCalls=0,warnings=0,provider='openai-codex'
  const ctx={on:(event,h,prepend)=>{if(event==='system-prompt/assemble')assert.deepEqual(prepend,{prepend:true});handlers.set(event,h)},tokenMeter:{measure:()=>({surfaceTokens:tokens})},compaction:{compactIfNeeded:async(a,trigger)=>{assert.equal(trigger,'context-overflow');calls++;if(fail)throw Error('summary failed')}},logger:{warn:()=>warnings++}}
- apply(ctx,config)
+ apply(ctx,{idleMinutes:30,...config})
  const agent={session:old(),options:{provider:'openai-codex'},ctx:{get:()=>ctx.compaction}}
  return {agent,setProvider:p=>provider=p,run:async(turn=1,signal=new AbortController().signal)=>{await handlers.get('system-prompt/assemble')({}, {agent}, async()=>({variables:{provider,model:'model'}}));return handlers.get('agent/pre-step')({agent,turn,signal},async()=>{nextCalls++})},counts:()=>({calls,nextCalls,warnings})}
 }
@@ -64,7 +64,7 @@ test('a skipped route can become eligible later in the same turn',async()=>{
 })
 test('invalid settings fail activation; native schema carries defaults',()=>{
  for(const config of [{idleMinutes:-1},{idleMinutes:Infinity},{minHistoryTokens:0},{minHistoryTokens:1.5}])assert.throws(()=>harness(config),/Invalid/)
- assert.equal(Config({}).idleMinutes.get(),30)
+ assert.equal(Config({}).idleMinutes.get(),0)
  assert.equal(Config({}).minHistoryTokens.get(),16000)
 })
 
@@ -74,7 +74,7 @@ test('uses the policy scope backend when agent scope cannot see isolated compact
  assert.equal(root.extend().get('compaction'),undefined)
  assert.ok(inject.includes('compaction'))
  const handlers=new Map(), ctx={on:(event,h)=>handlers.set(event,h),tokenMeter:{measure:()=>({surfaceTokens:20000})},compaction:isolated.get('compaction'),logger:{warn:()=>{}}}
- apply(ctx,{})
+ apply(ctx,{idleMinutes:30})
  const agent={session:old(),ctx:root.extend()}
  await handlers.get('system-prompt/assemble')({}, {agent}, async()=>({variables:{provider:'openai-codex',model:'model'}}))
  await handlers.get('agent/pre-step')({agent,turn:1,signal:new AbortController().signal},async()=>{})

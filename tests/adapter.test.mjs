@@ -25,6 +25,7 @@ class FakeServer {
     })
     return 'turn-1'
   }
+  tryNextEvent() { return this.events.shift() }
   nextEvent(_threadId, signal) {
     const event = this.events.shift()
     if (event) return Promise.resolve(event)
@@ -303,4 +304,64 @@ test('account failure during model resolution preserves credential classificatio
   const server = new FakeServer()
   server.account = async () => { throw new CodexRpcError({ code: -32000, message: 'Login expired', data: { codexErrorInfo: 'unauthorized' } }) }
   await assert.rejects(new CodexAppServerAdapter(server).resolveModel(base.provider, base.model), error => error.code === 'INVALID_CREDENTIAL')
+})
+
+test('native compaction retires pressure but preserves billing in either event order, even during tool calls', async () => {
+  for (const [method,turnId,retired] of [
+    ['item/started','turn-1',true],['item/completed','turn-1',true],
+    ['thread/compacted','turn-1',true],['item/completed','turn-stale',false]
+  ]) {
+    const server = new FakeServer()
+    const start = server.startTurn.bind(server)
+    server.startTurn = async (...args) => {
+      const id = await start(...args)
+      const boundary = { method, params:{threadId:'thread-1',turnId,item:{type:'contextCompaction',id:'native'}} }
+      const usage = usageEvent(100, 60, 20, 8)
+      server.events.push(...(method==='item/started' ? [boundary,usage] : [usage,boundary]))
+      return id
+    }
+    const adapter=new CodexAppServerAdapter(server)
+    const chunks=await Array.fromAsync(adapter.stream({...base,messages:[{role:'user',content:[{type:'text',text:'ping'}]}]}))
+    const reported = chunks.find(c=>c.type==='usage').usage
+    assert.equal(reported.totalTokens,120)
+    assert.equal(reported.contextUsage===null,retired)
+  }
+})
+
+test('tools already queued can run together, a later request is handled on the next step', async () => {
+  for (const queued of [true,false]) {
+    const server=new FakeServer()
+    let starts=0
+    const second={method:'item/tool/call',requestId:8,params:{threadId:'thread-1',turnId:'turn-1',callId:'call-2',tool:'echo',arguments:{text:'next'}}}
+    const start=server.startTurn.bind(server)
+    server.startTurn=async (...args)=>{
+      starts++
+      const id=await start(...args)
+      if (queued) server.events.push(second)
+      return id
+    }
+    const reply=server.respond.bind(server)
+    server.respond=(id,result)=>{
+      if(id===7) server.responses.push({id,result})
+      else reply(id,result)
+    }
+    server.nextEvent = async () => {
+      assert.ok(server.events.length,'must not wait for a speculative next RPC')
+      return server.events.shift()
+    }
+    const adapter=new CodexAppServerAdapter(server)
+    const run=messages=>Array.fromAsync(adapter.stream({...base,messages}))
+    const results=id=>({role:'tool',toolCallId:id,content:[{type:'text',text:'done'}]})
+    const ids=chunks=>chunks.filter(c=>c.type==='block-end' && c.block.type==='tool-call').map(c=>c.block.id)
+    const initial=await run([{role:'user',content:[{type:'text',text:'ping'}]}])
+    assert.deepEqual(ids(initial),queued?['call-1','call-2']:['call-1'])
+    if(!queued){
+      server.events.push(second)
+      assert.deepEqual(ids(await run([results('call-1')])),['call-2'])
+    }
+    const last=await run((queued?['call-1','call-2']:['call-2']).map(results))
+    assert.equal(last.at(-1).reason.kind,'stop')
+    assert.deepEqual(server.responses.map(r=>r.id),[7,8])
+    assert.equal(starts,1)
+  }
 })

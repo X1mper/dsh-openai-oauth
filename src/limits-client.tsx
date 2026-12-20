@@ -1,3 +1,4 @@
+import { useAppearance } from './appearance.js'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -6,7 +7,7 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { SessionStandardProps, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { LimitWindow } from './limits.js'
 import { accountIdForProvider, accountPath, type NamedAccount } from './account-ui.js'
-import { CodexContextIndicator, contextDictionaries } from './context-indicator-client.js'
+import { contextForRoute, CodexContextIndicator, contextDictionaries } from './context-indicator-client.js'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface SlotMap { 'conversation.composer.dock': { kind: 'list'; scope: 'session' } }
@@ -98,6 +99,11 @@ function CodexLimitsPolling({ t, useProjection, accountId, provider }: { account
   }, [refreshKey])
   // Keep context accessible even when account quota is unavailable.
   const rows = snapshot?.windows ?? []
+  const appearance = useAppearance()
+  const selection = useProjection('modelSelection')
+  const view = contextForRoute(useProjection('codexContext'), selection?.next ?? selection?.lastUsed)
+  const occupancy = view?.source === 'contextUsage' && view.totalTokens != null && view.capacity
+    ? Math.round(view.totalTokens * 100 / view.capacity) : null
   const status = t(failed ? 'unavailable' : snapshot === undefined ? 'loading' : 'empty')
   const percent = (value: number): string => new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value)
   const remainingTime = (reset: number): string => {
@@ -117,13 +123,10 @@ function CodexLimitsPolling({ t, useProjection, accountId, provider }: { account
     panel.style.top = `${Math.max(12, anchor.top - box.height - 8)}px`
     setOpen(true)
   }
-  return <span data-codex-limits={rows.length ? 'windows' : 'status'} style={{ display: 'inline-flex', minWidth: 0 }}>
+  return <span data-measured={occupancy !== null} data-codex-limits={rows.length ? 'windows' : 'status'} style={{ display: 'inline-flex', minWidth: 0 }}>
     <style>{`
-      /* Presentation-only compatibility selector for Harness 0.2.2-rc.5.
-         The ContextMeter hash (.JObwrW_root) and data-composer-stat="usage" are unchanged from 0.2.1-rc.5.
-         Scoped to this composer and only while its Codex control is mounted. */
-      [data-composer-dock]:has([data-codex-limits]) > .JObwrW_root,
-      [data-composer-dock]:has([data-codex-limits]) [data-composer-stat="usage"]{display:none}
+      /* rc.4 composer, only while a measured replacement is present. */
+      [data-composer-dock]:has([data-codex-limits][data-measured=true]) > span[style*="--dsh-context-"]:has(button[aria-haspopup=dialog]) { display:none }
       .codex-quota-pill{box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;max-width:100%;border:0;border-radius:var(--dsw-radius-sm,6px);padding:1px 8px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:20px;font-variant-numeric:tabular-nums;cursor:pointer;white-space:nowrap}
       .codex-quota-pill:hover,.codex-quota-pill[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}
       .codex-quota-pill:focus-visible,.codex-quota-refresh:focus-visible{outline:2px solid var(--dsw-alias-label-secondary);outline-offset:2px}
@@ -133,7 +136,8 @@ function CodexLimitsPolling({ t, useProjection, accountId, provider }: { account
     `}</style>
     <button ref={triggerRef} className="codex-quota-pill" type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId} onClick={toggle} title={rows.length ? t('explanation') : status}>
       {icon}<span title={provider}>Codex{accountId === 'default' ? '' : ' · ' + provider}</span>
-      {rows.map(row => <span key={`${row.id}:${row.window}`} title={windowLabel(row, t)} style={{ color: row.usedPercent >= 90 ? 'var(--dsw-alias-state-warn-primary)' : 'inherit' }}>{percent(row.usedPercent)}%</span>)}
+      {occupancy !== null && <span data-codex-occupancy="" title={t('label') + ' · ' + t('sample')}>{appearance === 'original' && <span aria-hidden="true">◔ </span>}{occupancy}%</span>}
+      {appearance === 'original' && rows.map(row => <span key={`${row.id}:${row.window}`} title={windowLabel(row, t)} style={{ color: row.usedPercent >= 90 ? 'var(--dsw-alias-state-warn-primary)' : 'inherit' }}>{percent(row.usedPercent)}%</span>)}
       <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d={open ? 'm4 10 4-4 4 4' : 'm4 6 4 4 4-4'}/></svg>
     </button>
     <div ref={panelRef} id={panelId} {...{ popover: 'auto' }} role="dialog" aria-label="ChatGPT" className="codex-quota-panel">

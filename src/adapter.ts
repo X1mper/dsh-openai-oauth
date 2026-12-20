@@ -1,5 +1,5 @@
 import { isLegacyToolResult, type LegacyToolResult, type ReadableBlock } from './legacy-content.js'
-import type { ToolCallId as CallId } from '@deepseek-ai/dsh-llm/brand'
+import type { ToolCallId as CallId } from '@deepseek-ai/dsh-llm'
 import type { ReplayEnvelope } from '@deepseek-ai/dsh-llm'
 // 0.2.2: auxiliary purposes are producer-declared; load the compaction declaration for purpose: 'compaction'.
 import type {} from '@deepseek-ai/dsh-compaction-basic'
@@ -50,6 +50,7 @@ interface Session {
   backlog: ServerEvent[]
   usage: CodexUsageTracker
   turnId?: string
+  nativeCompactionTurn?: string
   history: string[]
   system: string
   model: string
@@ -434,26 +435,46 @@ export class CodexAppServerAdapter extends LlmAdapter {
     session.pending = []
   }
 
-  private observeUsage(session: Session, tokenUsage: unknown): void {
+  private observeAccounting(session: Session, event: ServerEvent): boolean {
+    const {method, params} = event
+    const boundary = method === 'thread/compacted' ||
+      ((method === 'item/started' || method === 'item/completed') && eventThreadItem(event)?.type === 'contextCompaction')
+    if (!boundary && method !== 'thread/tokenUsage/updated') return false
+    if (params.threadId !== undefined && params.threadId !== session.threadId) return true
+    if (params.turnId !== undefined && params.turnId !== session.turnId) return true
+    if (boundary) {
+      // An automatic native compaction may finish mid-turn. No second
+      // Harness compaction on counters from that same turn, in either order.
+      session.nativeCompactionTurn = session.turnId
+      session.usage.invalidateContext()
+      return true
+    }
+    const tokenUsage = params.tokenUsage
     session.usage.update(tokenUsage)
+    if (session.nativeCompactionTurn && session.nativeCompactionTurn === session.turnId) session.usage.invalidateContext()
     if (tokenUsage !== null && typeof tokenUsage === 'object') {
       const capacity = (tokenUsage as Record<string, unknown>).modelContextWindow
       if (typeof capacity === 'number' && Number.isSafeInteger(capacity) && capacity > 0) this.contextWindows.set(session.model, capacity)
     }
+    return true
   }
 
   private async nextEvent(session: Session, signal?: AbortSignal): Promise<ServerEvent> {
     return session.backlog.shift() ?? this.server.nextEvent(session.threadId, signal)
   }
 
-  private async collectToolCalls(
+  private collectToolCalls(
     session: Session,
     first: ServerEvent,
     signal?: AbortSignal,
-  ): Promise<PendingToolCall[]> {
+  ): PendingToolCall[] {
     const calls: PendingToolCall[] = []
     const add = (event: ServerEvent): void => {
-      const { callId, tool, arguments: args } = event.params
+      const { callId, tool, arguments: args, turnId, threadId } = event.params
+      if ((threadId !== undefined && threadId !== session.threadId) ||
+          (turnId !== undefined && turnId !== session.turnId)) {
+        throw LlmError.fromFailure({ message: 'Unexpected Codex tool request outside the active turn', code: 'PROTOCOL_ERROR' })
+      }
       if (event.requestId === undefined || typeof callId !== 'string' || typeof tool !== 'string') {
         throw LlmError.fromFailure({ message: 'Malformed Codex dynamic tool request', code: 'PROTOCOL_ERROR' })
       }
@@ -461,19 +482,16 @@ export class CodexAppServerAdapter extends LlmAdapter {
     }
     add(first)
 
-    // ponytail: app-server has no batch-end event for parallel dynamic calls;
-    // collect the synchronously emitted JSON-RPC burst, then fail closed if a
-    // later call appears after Harness has started executing this batch.
+    // A JSON-RPC request stands on its own. Coalesce only events already
+    // delivered for this turn. Later requests stay queued for the next
+    // Harness step and receive their own responses via resumeTools.
     while (true) {
-      const settle = AbortSignal.timeout(25)
-      const combined = signal === undefined ? settle : AbortSignal.any([signal, settle])
-      try {
-        const event = await this.server.nextEvent(session.threadId, combined)
-        if (event.method === 'item/tool/call') add(event)
-        else if (event.method === 'thread/tokenUsage/updated') this.observeUsage(session, event.params.tokenUsage)
-        else session.backlog.push(event)
-      } catch (error) {
-        if (signal?.aborted || !settle.aborted) throw error
+      signal?.throwIfAborted()
+      const event = session.backlog.shift() ?? this.server.tryNextEvent?.(session.threadId)
+      if (!event) break
+      if (event.method === 'item/tool/call') add(event)
+      else if (!this.observeAccounting(session, event)) {
+        session.backlog.unshift(event)
         break
       }
     }
@@ -539,12 +557,12 @@ export class CodexAppServerAdapter extends LlmAdapter {
         let input: string
         try {
           const turnText = newTurnText(options, session.fresh)
-          if (options.purpose === undefined && turnText.length > TRANSPORT_INPUT_BUDGET) {
-            throw new LlmError('Canonical history exceeds the Codex transport input budget; compact through Harness before retrying.', CONTEXT_WINDOW_EXCEEDED_CODE)
-          }
-          if (options.purpose === undefined) {
-            // Cancellation/restart must replay the canonical transcript exactly.
-            // The auxiliary summary budget is not a model or transport limit.
+          // The compaction engine owns chunking, ordering, retries and archival.
+          // Never recursively summarize its input or rewrite its instructions.
+          if (options.purpose === undefined || options.purpose === 'compaction') {
+            if (turnText.length > TRANSPORT_INPUT_BUDGET) {
+              throw new LlmError('History exceeds the Codex transport input budget. Reduce the input in the Harness compaction engine.', CONTEXT_WINDOW_EXCEEDED_CODE)
+            }
             input = turnText
           } else {
             const recovery = recoverySteps(turnText, async (fragment, position) => {
@@ -597,10 +615,7 @@ export class CodexAppServerAdapter extends LlmAdapter {
       session.fresh = false
       while (true) {
         const event = await this.nextEvent(session, options.signal)
-        if (event.method === 'thread/tokenUsage/updated') {
-          this.observeUsage(session, event.params.tokenUsage)
-          continue
-        }
+        if (this.observeAccounting(session, event)) continue
         if (event.method === 'turn/started') {
           const turn = event.params.turn as Record<string, unknown>
           if (typeof turn.id === 'string') session.turnId = turn.id
@@ -641,7 +656,7 @@ export class CodexAppServerAdapter extends LlmAdapter {
         }
         if (event.method === 'item/tool/call') {
           if (options.purpose !== undefined) throw LlmError.fromFailure({ message: 'Auxiliary Codex call attempted a tool request', code: 'PROTOCOL_ERROR' })
-          const calls = await this.collectToolCalls(session, event, options.signal)
+          const calls = this.collectToolCalls(session, event, options.signal)
           const originalNames = new Map([...toolNames(options)].map(([original, alias]) => [alias, original]))
           for (const call of calls) {
             const original = originalNames.get(call.name)

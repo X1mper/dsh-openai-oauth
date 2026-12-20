@@ -27,7 +27,7 @@ export declare class CodexAppServerAdapter extends LlmAdapter {
     private createSession;
     private session;
     private resumeTools;
-    private observeUsage;
+    private observeAccounting;
     private nextEvent;
     private collectToolCalls;
     stream(options: GenerateOptions): AsyncIterable<StreamChunk>;

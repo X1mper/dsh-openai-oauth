@@ -6,9 +6,8 @@ declare const viewSchema: z.ZodObject<{
     totalTokens: z.ZodNullable<z.ZodNumber>;
     capacity: z.ZodNullable<z.ZodNumber>;
     source: z.ZodEnum<{
-        contextUsage: "contextUsage";
-        estimated: "estimated";
         unavailable: "unavailable";
+        contextUsage: "contextUsage";
     }>;
 }, z.core.$strip>;
 export type CodexContextView = z.infer<typeof viewSchema>;
@@ -22,23 +21,15 @@ declare const stateSchema: z.ZodObject<{
         model: z.ZodString;
         capacity: z.ZodNullable<z.ZodNumber>;
     }, z.core.$strip>>;
-    nodes: z.ZodArray<z.ZodObject<{
-        seq: z.ZodNumber;
-        tokens: z.ZodNumber;
-    }, z.core.$strip>>;
-    tools: z.ZodNumber;
-    surfaceTokens: z.ZodNumber;
     sample: z.ZodNullable<z.ZodNumber>;
-    reliable: z.ZodBoolean;
     view: z.ZodNullable<z.ZodObject<{
         provider: z.ZodString;
         model: z.ZodString;
         totalTokens: z.ZodNullable<z.ZodNumber>;
         capacity: z.ZodNullable<z.ZodNumber>;
         source: z.ZodEnum<{
-            contextUsage: "contextUsage";
-            estimated: "estimated";
             unavailable: "unavailable";
+            contextUsage: "contextUsage";
         }>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
@@ -48,10 +39,7 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
         codexContext: CodexContextView | null;
     }
 }
-/** Numeric surface prices only: no conversation text or full log is retained.
- * Fixed-density estimates exclude hidden provider/image overhead. Unknown
- * projection rewrites invalidate fallback instead of displaying stale prices.
- */
+/** Expose only Codex's last valid measurement, with no text or derived prices. */
 export declare const codexContextProjection: {
     key: "codexContext";
     stateVersion: number;
@@ -65,34 +53,22 @@ export declare const codexContextProjection: {
             model: z.ZodString;
             capacity: z.ZodNullable<z.ZodNumber>;
         }, z.core.$strip>>;
-        nodes: z.ZodArray<z.ZodObject<{
-            seq: z.ZodNumber;
-            tokens: z.ZodNumber;
-        }, z.core.$strip>>;
-        tools: z.ZodNumber;
-        surfaceTokens: z.ZodNumber;
         sample: z.ZodNullable<z.ZodNumber>;
-        reliable: z.ZodBoolean;
         view: z.ZodNullable<z.ZodObject<{
             provider: z.ZodString;
             model: z.ZodString;
             totalTokens: z.ZodNullable<z.ZodNumber>;
             capacity: z.ZodNullable<z.ZodNumber>;
             source: z.ZodEnum<{
-                contextUsage: "contextUsage";
-                estimated: "estimated";
                 unavailable: "unavailable";
+                contextUsage: "contextUsage";
             }>;
         }, z.core.$strip>>;
     }, z.core.$strip>;
     init: () => {
         route: null;
         context: null;
-        nodes: never[];
-        tools: number;
-        surfaceTokens: number;
         sample: null;
-        reliable: true;
         view: null;
     };
     apply(state: State, event: import("@deepseek-ai/dsh-session").SessionEvent): State;
@@ -103,9 +79,8 @@ export declare const codexContextProjection: {
             totalTokens: z.ZodNullable<z.ZodNumber>;
             capacity: z.ZodNullable<z.ZodNumber>;
             source: z.ZodEnum<{
-                contextUsage: "contextUsage";
-                estimated: "estimated";
                 unavailable: "unavailable";
+                contextUsage: "contextUsage";
             }>;
         }, z.core.$strip>>;
         view: (state: State) => {
@@ -113,7 +88,7 @@ export declare const codexContextProjection: {
             model: string;
             totalTokens: number | null;
             capacity: number | null;
-            source: "contextUsage" | "estimated" | "unavailable";
+            source: "unavailable" | "contextUsage";
         } | null;
     };
 };

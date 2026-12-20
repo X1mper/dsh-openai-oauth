@@ -38,6 +38,8 @@ export class CodexUsageTracker {
 
   contextUsage(): ContextUsage | null { return this.context === null ? null : { ...this.context } }
 
+  invalidateContext(): void { this.context = null }
+
   checkpoint(): Snapshot { return { ...this.latest } }
 
   restore(value: unknown): boolean {

@@ -1,13 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis';
-import z from '@deepseek-ai/schemastery';
 export declare const name = "codex-context-policy";
 export declare const inject: string[];
-export declare const Config: z<Schemastery.ObjectS<NoInfer<{
-    idleMinutes: z<number, number, "volatile-defined">;
-    minHistoryTokens: z<number, number, "volatile-defined">;
+export declare const Config: import("@deepseek-ai/schemastery").default<Schemastery.ObjectS<NoInfer<{
+    idleMinutes: import("@deepseek-ai/schemastery").default<number, number, "volatile-defined">;
+    minHistoryTokens: import("@deepseek-ai/schemastery").default<number, number, "volatile-defined">;
 }>>, Schemastery.ObjectT<NoInfer<{
-    idleMinutes: z<number, number, "volatile-defined">;
-    minHistoryTokens: z<number, number, "volatile-defined">;
+    idleMinutes: import("@deepseek-ai/schemastery").default<number, number, "volatile-defined">;
+    minHistoryTokens: import("@deepseek-ai/schemastery").default<number, number, "volatile-defined">;
 }>>, "plain">;
 export interface ContextPolicyConfig {
     idleMinutes?: number;
@@ -41,12 +40,12 @@ export declare function apply(ctx: Context, config?: LiveConfig): void;
 declare const _default: {
     name: string;
     inject: string[];
-    Config: z<Schemastery.ObjectS<NoInfer<{
-        idleMinutes: z<number, number, "volatile-defined">;
-        minHistoryTokens: z<number, number, "volatile-defined">;
+    Config: import("@deepseek-ai/schemastery").default<Schemastery.ObjectS<NoInfer<{
+        idleMinutes: import("@deepseek-ai/schemastery").default<number, number, "volatile-defined">;
+        minHistoryTokens: import("@deepseek-ai/schemastery").default<number, number, "volatile-defined">;
     }>>, Schemastery.ObjectT<NoInfer<{
-        idleMinutes: z<number, number, "volatile-defined">;
-        minHistoryTokens: z<number, number, "volatile-defined">;
+        idleMinutes: import("@deepseek-ai/schemastery").default<number, number, "volatile-defined">;
+        minHistoryTokens: import("@deepseek-ai/schemastery").default<number, number, "volatile-defined">;
     }>>, "plain">;
     apply: typeof apply;
 };
