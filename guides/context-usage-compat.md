@@ -1,4 +1,4 @@
-# Context pressure and compaction in 0.10.0-beta.1
+# Context pressure and compaction in 0.10.0
 
 ## One meter for Harness 0.3.0-rc.4
 
@@ -6,7 +6,7 @@ The bundle disables the stock `token-meter` entry and registers one subclass thr
 
 For Codex routes the host's `ctx.tokenMeter.measure()` reads the last validated input and output sample. Aggregate deltas, cache counters and reasoning stay in the original event for billing. The host's `contextPressure()` prompt field excludes output. The Codex composer indicator reads a separate measured projection. Consumers reading raw usage directly may still see the full sum.
 
-A replacement, a failed attempt, a route change or native compaction invalidates occupancy until the next sample. The numeric pressure API returns a `none` baseline and zero pressure while the measurement is unavailable. The context may still contain messages. Node prices remain available for range selection, manual compaction and confirmed overflow recovery. Appended, unsent input has no server sample yet.
+After a replacement, failed attempt, interruption or route change, the engine needs a price for replay. It uses Harness surface and tool prices with an `estimated` baseline. The composer continues to show only validated provider samples. A native compaction retires counters around that request. Fresh counters after a tool reply are valid even if Codex keeps the same turn ID. Unmeasured live steps do not fall back to billed totals.
 
 ## Choose a single engine per preset
 

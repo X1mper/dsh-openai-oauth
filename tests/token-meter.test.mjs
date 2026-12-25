@@ -4,6 +4,7 @@ import { TokenMeter } from '@deepseek-ai/dsh-token-meter'
 import { BasicCompactionEngine } from '@deepseek-ai/dsh-compaction-basic'
 import { createUserMessage, createAssistantMessage } from '@deepseek-ai/dsh-llm/message'
 import { CodexTokenMeter } from '../lib/token-meter.js'
+import { lastContextSample } from '../lib/context-pressure.js'
 import { createSession, engineContext } from './rc4-fixture.mjs'
 
 const route = { provider:'openai-codex-default', model:'test' }
@@ -67,20 +68,39 @@ test('real pressure works with an unmodified basic engine and expires on checkpo
   const restored=createSession('pressure-test',Array.from({length:session.seq},(_,i)=>session.eventAt(i)),'restore')
   for(const s of [session,restored]) {
     const m=meter.measure(s)
-    assert.equal(m.baseline.kind,'none')
-    assert.equal(m.totalTokens,0)
+    assert.equal(m.baseline.kind,'estimated')
+    assert.equal(m.totalTokens,m.surfaceTokens)
+    assert.ok(m.totalTokens<160000)
     assert.ok(m.surfaceTokens>0)
   }
 })
 test('unavailable, stale, interrupted or wrong-route Codex samples cannot fall back to billing',()=>{
-  for(const options of [{context:null},{context:sample(-1)},{source:{...route,provider:'openai-codex-work'}},{interrupted:true}]) {
+  for(const options of [{context:null},{context:sample(-1)},{source:{...route,provider:'openai-codex-work'}}]) {
     const {meter,session}=fixture(options)
     assert.equal(meter.measure(session).baseline.kind,'none')
   }
   const {meter,session}=fixture()
-  assert.equal(meter.measure(session,{config:{...route,model:'other'}}).baseline.kind,'none')
+  assert.equal(meter.measure(session,{config:{...route,model:'other'}}).baseline.kind,'estimated')
   session.append('request/header',header(route))
-  assert.equal(meter.measure(session).baseline.kind,'none')
+  assert.equal(meter.measure(session).baseline.kind,'estimated')
+  assert.equal(meter.measure(session).totalTokens,meter.measure(session).surfaceTokens)
+  const interrupted=fixture({interrupted:true})
+  assert.equal(interrupted.meter.measure(interrupted.session).baseline.kind,'estimated')
+})
+
+test('overflow and partial replacement keep the remaining replay visible to Weave',()=>{
+  const {meter,session}=fixture({context:null})
+  session.append('user/message',message('large history '.repeat(90000)),append)
+  session.append('assistant/attempt',{turn:1,step:2,stream:[]})
+  const before=meter.measure(session)
+  assert.equal(before.baseline.kind,'estimated')
+  assert.ok(before.totalTokens>160000)
+  const first=session.surface.nodes[0]
+  session.append('user/message',message('shorter'),{surfaceOp:{op:'replace',startSeq:first,endSeq:first},sourceEventSeqs:[first]})
+  const after=meter.measure(session)
+  assert.ok(after.totalTokens<before.totalTokens && after.totalTokens>160000)
+  assert.equal(after.totalTokens,after.surfaceTokens)
+  assert.equal(lastContextSample(session),null)
 })
 test('other providers keep the original measurement and exact usage',()=>{
   const {meter,session}=fixture({config:{provider:'deepseek',model:'test'}})

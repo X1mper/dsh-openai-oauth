@@ -7,13 +7,13 @@
 **Пиши код, исследуй и рисуй через свой аккаунт ChatGPT.**<br>
 Диалоги, инструменты и разрешения остаются в Harness.
 
-[![Релиз](https://img.shields.io/badge/beta-v0.10.0--beta.1-bba7ff?style=flat-square&labelColor=202736)](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0-beta.1) [![Harness](https://img.shields.io/badge/tested_with-Harness_0.3.0--rc.4-b6f38b?style=flat-square&labelColor=202736)](#compatibility) [![Node.js](https://img.shields.io/badge/node-%E2%89%A524.9-8bd5ca?style=flat-square&labelColor=202736)](#compatibility) [![Лицензия](https://img.shields.io/badge/license-MIT-e9c98b?style=flat-square&labelColor=202736)](LICENSE)
+[![Релиз](https://img.shields.io/badge/release-v0.10.0-bba7ff?style=flat-square&labelColor=202736)](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0) [![Harness](https://img.shields.io/badge/tested_with-Harness_0.3.0--rc.4-b6f38b?style=flat-square&labelColor=202736)](#compatibility) [![Node.js](https://img.shields.io/badge/node-%E2%89%A524.9-8bd5ca?style=flat-square&labelColor=202736)](#compatibility) [![Лицензия](https://img.shields.io/badge/license-MIT-e9c98b?style=flat-square&labelColor=202736)](LICENSE)
 
 [English](README.md) · **Русский** · [简体中文](README.zh-CN.md)
 
-[Быстрый старт](#start) · [Веб и картинки](#tools) · [Техническая справка](guides/REFERENCE.ru.md) · [Что в релизе](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0-beta.1)
+[Быстрый старт](#start) · [Веб и картинки](#tools) · [Техническая справка](guides/REFERENCE.ru.md) · [Что в релизе](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0)
 
-**0.10.0-beta.1** для DeepSeek Harness 0.3.0-rc.4 и Codex 0.179.0. Для заполнения контекста общий счётчик берёт последний запрос Codex. В статистике остаётся весь расход. Адаптер отправляет каждую часть на сжатие один раз. Движок может делить длинную историю и повторять неудачные попытки. [Совместимость](guides/context-usage-compat.md).
+**0.10.0** — стабильный выпуск для DeepSeek Harness 0.3.0-rc.4 с Codex 0.179.0. Счётчик определяет заполнение контекста по последнему запросу Codex и сохраняет весь расход для статистики. После сжатия или прерывания запроса Harness оценивает размер истории и схем инструментов для повторной отправки. После ответа инструмента счётчик снова принимает свежие замеры, даже если ход Codex ещё продолжается. [Совместимость счётчика и механизма сжатия](guides/context-usage-compat.md).
 
 **0.9.0-beta.2 — Вход по коду устройства:** Выбери аккаунт в Settings → OpenAI · Codex и нажми «Войти по коду устройства». Открой ссылку на любом устройстве и введи одноразовый код; браузер и callback-порт на сервере Harness не нужны. Обычный OAuth-вход сохранён. Не передавай временный код другим людям. Подтверждение проверяется только для выбранного аккаунта.
 
@@ -57,10 +57,10 @@
 ### 1 · Установи
 
 ```sh
-dsh plugin --profile web add github:X1mper/dsh-openai-oauth#v0.10.0-beta.1
+dsh plugin --profile web add github:X1mper/dsh-openai-oauth#v0.10.0
 ```
 
-После установки перезапусти Harness. Нужен архив? Готовый `.tgz` лежит на [странице релиза](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0-beta.1).
+После установки перезапусти Harness. Нужен архив? Готовый `.tgz` лежит на [странице релиза](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0).
 
 <details>
 <summary>Нет команды <code>dsh</code> или нужен headless?</summary>
@@ -68,7 +68,7 @@ dsh plugin --profile web add github:X1mper/dsh-openai-oauth#v0.10.0-beta.1
 Используй свой launcher Harness. Например:
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile web add github:X1mper/dsh-openai-oauth#v0.10.0-beta.1
+npx @deepseek-ai/dsh plugin --profile web add github:X1mper/dsh-openai-oauth#v0.10.0
 ```
 
 Для профиля без веб-интерфейса замени `web` на `headless`. У каждого профиля свои зависимости. Если установщик не зарегистрировал bundle автоматически, добавь `dsh-openai-oauth` в существующий список `dsh.profile.bundles` этого профиля.

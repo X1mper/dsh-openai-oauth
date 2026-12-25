@@ -433,6 +433,9 @@ export class CodexAppServerAdapter extends LlmAdapter {
       this.server.respond(call.requestId, responses[index]!)
     }
     session.pending = []
+    // A dynamic tool pauses one Responses request. Its reply starts a new
+    // request under the same turn id. Only new counters can restore occupancy.
+    session.nativeCompactionTurn = undefined
   }
 
   private observeAccounting(session: Session, event: ServerEvent): boolean {
@@ -443,8 +446,8 @@ export class CodexAppServerAdapter extends LlmAdapter {
     if (params.threadId !== undefined && params.threadId !== session.threadId) return true
     if (params.turnId !== undefined && params.turnId !== session.turnId) return true
     if (boundary) {
-      // An automatic native compaction may finish mid-turn. No second
-      // Harness compaction on counters from that same turn, in either order.
+      // Suppress counters around the native boundary in either event order.
+      // A single Codex turn may span hundreds of subsequent tool requests.
       session.nativeCompactionTurn = session.turnId
       session.usage.invalidateContext()
       return true

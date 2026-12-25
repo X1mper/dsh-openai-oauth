@@ -328,6 +328,28 @@ test('native compaction retires pressure but preserves billing in either event o
   }
 })
 
+test('a later request in the same tool loop can report occupancy after native compaction',async()=>{
+  const server=new FakeServer()
+  const start=server.startTurn.bind(server), reply=server.respond.bind(server)
+  server.startTurn=async (...args)=>{
+    const id=await start(...args)
+    server.events.push(usageEvent(100,60,20),{method:'thread/compacted',params:{threadId:'thread-1',turnId:id}})
+    return id
+  }
+  server.respond=(...args)=>{
+    reply(...args)
+    const event=usageEvent(180,100,30)
+    event.params.tokenUsage.last=usageEvent(80,40,10).params.tokenUsage.last
+    server.events.splice(-1,0,event)
+  }
+  const adapter=new CodexAppServerAdapter(server)
+  const run=async message=>(await Array.fromAsync(adapter.stream({...base,messages:[message]}))).find(c=>c.type==='usage').usage
+  assert.equal((await run({role:'user',content:[{type:'text',text:'ping'}]})).contextUsage,null)
+  const usage=await run({role:'tool',toolCallId:'call-1',content:[{type:'text',text:'done'}]})
+  assert.deepEqual(usage.contextUsage,{inputTokens:80,outputTokens:10,resetsOnHistoryChange:true})
+  assert.equal(usage.totalTokens,90)
+})
+
 test('tools already queued can run together, a later request is handled on the next step', async () => {
   for (const queued of [true,false]) {
     const server=new FakeServer()

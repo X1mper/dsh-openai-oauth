@@ -1,8 +1,9 @@
 import { TokenMeter } from '@deepseek-ai/dsh-token-meter'
+import { estimateToolsTokens } from '@deepseek-ai/dsh-token-meter/estimate'
 import type { TokenMeasurement, TokenMeasurementBaseline } from '@deepseek-ai/dsh-token-meter'
 import type { EpochHeader, Session } from '@deepseek-ai/dsh-session'
 import { isCodexProvider } from './codex-route.js'
-import { lastContextUsage } from './context-pressure.js'
+import { contextReading, lastContextUsage } from './context-pressure.js'
 
 /**
  * One Codex adapter call can cover many Responses requests. Only the server's
@@ -16,10 +17,16 @@ export class CodexTokenMeter extends TokenMeter {
     const route = requestHeader?.config ?? logged?.config
     if (!route || !isCodexProvider(route.provider)) return measured
 
-    // A proposed route cannot borrow another account's sample. Keep the node
-    // prices available even when no pressure sample exists (manual/overflow).
+    // On a rebuild the next request carries the current Harness surface. Use
+    // rc.4's unanchored price including tools. The stock usage anchor may be
+    // a sum over several Codex requests, even after its messages were replaced.
     const sample = logged?.config.provider === route.provider && logged.config.model === route.model
-      ? lastContextUsage(session) : null
+      ? contextReading(session) : 'replay'
+    if (sample === 'replay') {
+      const totalTokens = measured.surfaceTokens + estimateToolsTokens(requestHeader ?? logged)
+      const baseline = Object.freeze({ kind: 'estimated' as const, tokens: totalTokens })
+      return Object.freeze({ ...measured, baseline, surfaceDeltaTokens: 0, totalTokens })
+    }
     const totalTokens = sample ? sample.inputTokens + sample.outputTokens : 0
     const baseline: TokenMeasurementBaseline = sample
       ? Object.freeze({ kind: 'usage', tokens: totalTokens, usage: Object.freeze({ ...sample, totalTokens }) })

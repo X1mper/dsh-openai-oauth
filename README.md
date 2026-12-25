@@ -7,15 +7,15 @@
 **Code, search, and create with your ChatGPT account.**<br>
 Your conversations, tools, and permissions stay in Harness.
 
-[![Release](https://img.shields.io/badge/beta-v0.10.0--beta.1-bba7ff?style=flat-square&labelColor=202736)](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0-beta.1) [![Harness](https://img.shields.io/badge/tested_with-Harness_0.3.0--rc.4-b6f38b?style=flat-square&labelColor=202736)](#compatibility) [![Node.js](https://img.shields.io/badge/node-%E2%89%A524.9-8bd5ca?style=flat-square&labelColor=202736)](#compatibility) [![License](https://img.shields.io/badge/license-MIT-e9c98b?style=flat-square&labelColor=202736)](LICENSE)
+[![Release](https://img.shields.io/badge/release-v0.10.0-bba7ff?style=flat-square&labelColor=202736)](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0) [![Harness](https://img.shields.io/badge/tested_with-Harness_0.3.0--rc.4-b6f38b?style=flat-square&labelColor=202736)](#compatibility) [![Node.js](https://img.shields.io/badge/node-%E2%89%A524.9-8bd5ca?style=flat-square&labelColor=202736)](#compatibility) [![License](https://img.shields.io/badge/license-MIT-e9c98b?style=flat-square&labelColor=202736)](LICENSE)
 
 **English** · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-[Quick start](#start) · [Web & images](#tools) · [Technical guide](guides/REFERENCE.md) · [Release notes](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0-beta.1)
+[Quick start](#start) · [Web & images](#tools) · [Technical guide](guides/REFERENCE.md) · [Release notes](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0)
 
 Account-aware subagent tools and the separate common-model catalog are documented in [Subagent accounts](guides/SUBAGENT-ACCOUNTS.md). They do not add an `auto` provider to the chat picker.
 
-**0.10.0-beta.1** targets DeepSeek Harness 0.3.0-rc.4 with Codex 0.179.0. The shared meter now reads the last Codex request for context pressure and preserves full usage for accounting. Each compaction chunk goes to Codex once. The engine can still retry or split a long conversation. [Meter and engine compatibility](guides/context-usage-compat.md).
+**0.10.0** is the stable release for DeepSeek Harness 0.3.0-rc.4 with Codex 0.179.0. The meter uses the last Codex request to track context occupancy and preserves full usage for accounting. After compaction or an interrupted request, Harness estimates the size of the history and tool schemas it needs to send again. Fresh measurements resume after a tool reply, even within the same Codex turn. [Meter and engine compatibility](guides/context-usage-compat.md).
 
 **0.9.0-beta.2 — Device code login:** Select an account in Settings → OpenAI · Codex and choose device-code sign-in. Open the verification link on any device and enter the one-time code; no browser or callback port is needed on the Harness server. Browser OAuth remains available. Treat the temporary code as a credential; do not share it. Login confirmation is polled for the selected account only.
 
@@ -83,10 +83,10 @@ automatically clamped: a retained tail at or above that threshold is rejected.
 ### 1 · Install
 
 ```sh
-dsh plugin --profile web add github:X1mper/dsh-openai-oauth#v0.10.0-beta.1
+dsh plugin --profile web add github:X1mper/dsh-openai-oauth#v0.10.0
 ```
 
-Restart Harness after installation. Prefer an archive? Grab the compiled `.tgz` from the [release page](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0-beta.1).
+Restart Harness after installation. Prefer an archive? Grab the compiled `.tgz` from the [release page](https://github.com/X1mper/dsh-openai-oauth/releases/tag/v0.10.0).
 
 <details>
 <summary>No <code>dsh</code> command, or using headless?</summary>
@@ -94,7 +94,7 @@ Restart Harness after installation. Prefer an archive? Grab the compiled `.tgz` 
 Use your installed Harness launcher. For example:
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile web add github:X1mper/dsh-openai-oauth#v0.10.0-beta.1
+npx @deepseek-ai/dsh plugin --profile web add github:X1mper/dsh-openai-oauth#v0.10.0
 ```
 
 Replace `web` with `headless` for that profile. Profiles install their dependencies separately. If your installer does not register the bundle, add `dsh-openai-oauth` to the profile's existing `dsh.profile.bundles` list.

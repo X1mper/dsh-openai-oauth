@@ -45,8 +45,10 @@ for await (const line of createInterface({input:process.stdin})) {
     'request', meter.measure(afterReply).totalTokens)
   const measured = meter.measure(before)
   const first = lastContextSample(before)
-  assert.equal(measured.totalTokens, first ?? 0)
-  assert.equal(meter.measure(session).baseline.kind, 'none')
+  if (first !== null) assert.equal(measured.totalTokens, first)
+  const replay = meter.measure(session)
+  assert.equal(replay.baseline.kind, 'estimated')
+  assert.ok(replay.totalTokens >= replay.surfaceTokens)
   console.log('before',original.seq,'stock',stock.measure(before).totalTokens,'request',first,
     'stock after replacement',stock.measure(session).totalTokens,'request unavailable')
   const engine=new CodexCompactionEngine(ctx,{auto:false,thresholdTokens:160000,retainTokens:32000})

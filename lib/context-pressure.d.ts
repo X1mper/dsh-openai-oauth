@@ -17,12 +17,13 @@ export declare function validContextSample(usage: any, interrupted: unknown, rou
     provider?: string;
     model?: string;
 }): number | null;
-/** Only a completed sample on the current route can trigger automatic compaction.
- * Appended messages have no server price yet. An intervening replacement,
- * failed attempt, header or context change retires the sample, including on replay.
- */
-export declare function lastContextUsage(session: PressureSession): Readonly<{
+type RequestSample = Readonly<{
     inputTokens: number;
     outputTokens: number;
-}> | null;
+}>;
+/** Distinguish an invalidated transcript (which Harness must price for replay)
+ * from a live provider request with no usable occupancy sample. */
+export declare function contextReading(session: PressureSession): RequestSample | 'replay' | null;
+export declare function lastContextUsage(session: PressureSession): RequestSample | null;
 export declare function lastContextSample(session: PressureSession): number | null;
+export {};
